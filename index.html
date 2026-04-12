@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>J.A.R.V.I.S. Agent System</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--c:#00d4ff;--cg:#00ff99;--cr:#ff3344;--co:#ff8c00;--cv:#aa88ff;--bg:#010810;--bord:rgba(0,212,255,0.12)}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--c);font-family:'Share Tech Mono',monospace}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.02) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0}
+.scanline{position:fixed;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,rgba(0,212,255,0.4),transparent);animation:scan 9s linear infinite;pointer-events:none;z-index:1}
+@keyframes scan{0%{top:-2px}100%{top:100vh}}
+/* SETUP MODAL */
+#setupModal{position:fixed;inset:0;background:rgba(0,4,12,0.97);z-index:9998;display:flex;align-items:center;justify-content:center}
+#setupModal.hidden{display:none!important}
+.sbox{width:500px;border:1px solid rgba(0,212,255,0.3);background:rgba(2,15,28,0.99);padding:36px;position:relative}
+.sbox::before{content:'';position:absolute;top:0;left:0;width:20px;height:20px;border-top:2px solid var(--c);border-left:2px solid var(--c)}
+.sbox::after{content:'';position:absolute;bottom:0;right:0;width:20px;height:20px;border-bottom:2px solid var(--c);border-right:2px solid var(--c)}
+.stitle{font-family:'Orbitron',sans-serif;font-size:22px;font-weight:900;letter-spacing:6px;text-shadow:0 0 20px rgba(0,212,255,0.7);margin-bottom:4px}
+.ssub{font-size:10px;letter-spacing:3px;color:rgba(0,212,255,0.4);margin-bottom:24px}
+.slabel{font-size:11px;letter-spacing:2px;color:rgba(0,212,255,0.5);margin-bottom:6px;display:block}
+.sinput{width:100%;background:rgba(0,212,255,0.04);border:1px solid rgba(0,212,255,0.2);color:#c8f0ff;font-family:'Share Tech Mono',monospace;font-size:12px;padding:10px 12px;outline:none;margin-bottom:14px}
+.sinput:focus{border-color:rgba(0,212,255,0.5)}
+.sinput::placeholder{color:rgba(0,212,255,0.2)}
+.sselect{width:100%;background:rgba(0,212,255,0.04);border:1px solid rgba(0,212,255,0.2);color:var(--c);font-family:'Share Tech Mono',monospace;font-size:12px;padding:10px 12px;outline:none;margin-bottom:14px;cursor:pointer}
+.sselect option{background:#030f1c}
+.sbtn{width:100%;background:rgba(0,212,255,0.08);border:1px solid rgba(0,212,255,0.3);color:var(--c);font-family:'Orbitron',sans-serif;font-size:12px;letter-spacing:3px;padding:13px;cursor:pointer;margin-top:4px;transition:all .2s}
+.sbtn:hover{background:rgba(0,212,255,0.18)}
+.shint{font-size:10px;color:rgba(0,212,255,0.3);line-height:1.7;margin-top:10px;text-align:center}
+.shint a{color:var(--cg);text-decoration:none}
+/* BOOT */
+#boot{position:fixed;inset:0;background:#000;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+#boot.out{opacity:0;pointer-events:none;transition:opacity 1.2s ease}
+.bL{font-family:'Orbitron',sans-serif;font-size:48px;font-weight:900;letter-spacing:16px;color:var(--c);text-shadow:0 0 40px rgba(0,212,255,0.9);margin-bottom:20px;opacity:0;transition:opacity 1s}
+.bL.on{opacity:1}
+.bl{font-size:14px;letter-spacing:2px;color:var(--c);opacity:0;transform:translateX(-8px);transition:all .3s}
+.bl.on{opacity:1;transform:translateX(0)}
+.bl.g{color:var(--cg)}.bl.o{color:var(--co)}
+.bprog{width:380px;height:2px;background:rgba(0,212,255,0.06);margin-top:14px;overflow:hidden}
+.bbar{height:100%;width:0;background:linear-gradient(90deg,transparent,var(--c));box-shadow:0 0 8px var(--c);transition:width .04s linear}
+/* CORNERS */
+.corner{position:fixed;width:26px;height:26px;z-index:10;pointer-events:none}
+.corner.tl{top:68px;left:3px;border-top:1.5px solid rgba(0,212,255,0.3);border-left:1.5px solid rgba(0,212,255,0.3)}
+.corner.tr{top:68px;right:3px;border-top:1.5px solid rgba(0,212,255,0.3);border-right:1.5px solid rgba(0,212,255,0.3)}
+.corner.bl{bottom:52px;left:3px;border-bottom:1.5px solid rgba(0,212,255,0.3);border-left:1.5px solid rgba(0,212,255,0.3)}
+.corner.br{bottom:52px;right:3px;border-bottom:1.5px solid rgba(0,212,255,0.3);border-right:1.5px solid rgba(0,212,255,0.3)}
+/* TOPBAR */
+.topbar{position:relative;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:8px 18px;border-bottom:1px solid var(--bord);background:rgba(1,8,16,0.97);height:62px;flex-shrink:0}
+.tbl{display:flex;align-items:center;gap:12px}
+.tbc{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:28px;align-items:center;text-align:center}
+.tbr{display:flex;align-items:center;gap:14px}
+.brand{font-family:'Orbitron',sans-serif;font-size:16px;font-weight:900;letter-spacing:7px;text-shadow:0 0 12px rgba(0,212,255,0.6)}
+.brands{font-size:9px;letter-spacing:2px;color:rgba(0,212,255,0.3);margin-top:2px}
+.citem .cv{font-family:'Orbitron',sans-serif;font-size:18px;font-weight:700;letter-spacing:3px;text-shadow:0 0 10px rgba(0,212,255,0.5)}
+.citem .cl{font-size:9px;letter-spacing:2px;color:rgba(0,212,255,0.35)}
+.titem{text-align:right}.til{font-size:9px;letter-spacing:2px;color:rgba(0,212,255,0.32)}.tiv{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px}
+.spill{display:flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid rgba(0,212,255,0.18);border-radius:20px;font-size:10px;letter-spacing:1.5px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--cg);box-shadow:0 0 6px var(--cg);animation:blink 2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.setbtn{background:none;border:1px solid rgba(0,212,255,0.14);color:rgba(0,212,255,0.45);padding:5px 9px;font-size:12px;cursor:pointer;transition:all .2s}
+.setbtn:hover{border-color:rgba(0,212,255,0.4);color:var(--c)}
+/* BODY */
+#app{width:100%;height:100%;display:flex;flex-direction:column;position:relative;z-index:5}
+.body{flex:1;display:flex;overflow:hidden}
+.lp,.rp{width:224px;flex-shrink:0;display:flex;flex-direction:column;overflow:hidden}
+.lp{border-right:1px solid var(--bord)}
+.rp{border-left:1px solid var(--bord)}
+.ps{padding:10px 12px;border-bottom:1px solid rgba(0,212,255,0.06);flex-shrink:0}
+.psg{flex:1;overflow-y:auto;padding:10px 12px;scrollbar-width:none}
+.pt{font-size:11px;letter-spacing:3px;color:rgba(0,212,255,0.3);margin-bottom:7px}
+/* FACE CAM */
+.camwrap{position:relative;width:100%;height:136px;background:#000;overflow:hidden;border:1px solid rgba(0,212,255,0.1)}
+#faceCam{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#faceCanvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)}
+.camov{position:absolute;inset:0;pointer-events:none}
+.cco{position:absolute;width:10px;height:10px}
+.cco.tl{top:4px;left:4px;border-top:2px solid var(--c);border-left:2px solid var(--c)}
+.cco.tr{top:4px;right:4px;border-top:2px solid var(--c);border-right:2px solid var(--c)}
+.cco.bl{bottom:4px;left:4px;border-bottom:2px solid var(--c);border-left:2px solid var(--c)}
+.cco.br{bottom:4px;right:4px;border-bottom:2px solid var(--c);border-right:2px solid var(--c)}
+.camst{position:absolute;bottom:4px;left:6px;font-size:10px;letter-spacing:1px;color:rgba(0,212,255,0.6)}
+.cambtn{position:absolute;top:4px;right:4px;background:rgba(0,0,0,0.7);border:1px solid rgba(0,212,255,0.3);color:var(--c);font-size:10px;padding:3px 7px;cursor:pointer;font-family:'Share Tech Mono',monospace}
+/* METRICS */
+.mb{margin-bottom:8px}
+.mbl{font-size:11px;display:flex;justify-content:space-between;color:rgba(0,212,255,0.4);margin-bottom:3px}
+.mbt{height:3px;background:rgba(0,212,255,0.06);overflow:hidden}
+.mbf{height:100%;background:linear-gradient(90deg,#005f90,var(--c));transition:width .9s ease}
+.mbfg{background:linear-gradient(90deg,#007744,var(--cg))}
+/* LOG */
+.logsc{max-height:90px;overflow-y:auto;scrollbar-width:none}
+.le{display:flex;gap:4px;font-size:11px;line-height:1.9}
+.lt{color:rgba(0,212,255,0.2);flex-shrink:0}.lm{color:rgba(0,212,255,0.45)}
+.lm.ok{color:var(--cg)}.lm.err{color:var(--cr)}.lm.warn{color:var(--co)}
+/* WEATHER */
+.wtbig{text-align:center;padding:6px 0}
+.wtemp{font-family:'Orbitron',sans-serif;font-size:34px;font-weight:700;text-shadow:0 0 12px rgba(0,212,255,0.4)}
+.wdesc{font-size:11px;letter-spacing:2px;color:rgba(0,212,255,0.4);margin-top:2px}
+.wloc{font-size:10px;color:rgba(0,212,255,0.28);margin-top:2px}
+.wgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:7px}
+.wcell{background:rgba(0,212,255,0.04);border:1px solid rgba(0,212,255,0.07);padding:5px 7px}
+.wcl{font-size:10px;letter-spacing:1px;color:rgba(0,212,255,0.3)}
+.wcv{font-size:13px;color:var(--c)}
+/* NOTIF */
+.notif{padding:5px 7px;border-left:2px solid var(--co);background:rgba(255,140,0,0.04);margin-bottom:4px;font-size:11px;line-height:1.5;color:rgba(255,200,100,0.6)}
+.notif.info{border-color:var(--c);background:rgba(0,212,255,0.04);color:rgba(0,212,255,0.5)}
+.notif.ok{border-color:var(--cg);background:rgba(0,255,153,0.04);color:rgba(0,255,153,0.5)}
+.notif.err{border-color:var(--cr);background:rgba(255,51,68,0.04);color:rgba(255,80,100,0.55)}
+.ntime{font-size:10px;color:rgba(0,212,255,0.22);margin-top:2px}
+/* PROJECTS */
+.pitem{padding:6px 8px;border:1px solid rgba(0,212,255,0.1);margin-bottom:4px;cursor:pointer;transition:all .2s}
+.pitem:hover{border-color:rgba(0,212,255,0.25);background:rgba(0,212,255,0.05)}
+.pname{font-size:13px;color:var(--c)}
+.pbar{height:2px;background:rgba(0,212,255,0.08);margin-top:5px}
+.pfill{height:100%;background:var(--cg)}
+.pmeta{display:flex;justify-content:space-between;font-size:10.5px;color:rgba(0,212,255,0.3);margin-top:3px}
+.addbtn{width:100%;padding:6px;background:rgba(0,212,255,0.03);border:1px dashed rgba(0,212,255,0.14);color:rgba(0,212,255,0.4);font-size:11px;cursor:pointer;font-family:'Share Tech Mono',monospace;margin-top:4px}
+.addbtn:hover{border-color:rgba(0,212,255,0.3);color:var(--c)}
+/* CENTER */
+.center{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.arcwrap{display:flex;justify-content:center;align-items:center;padding:6px 0 0;flex-shrink:0;position:relative}
+.arct{position:absolute;font-family:'Orbitron',sans-serif;font-size:9px;letter-spacing:2px;color:rgba(0,212,255,0.35);text-align:center}
+.arct.top{top:8px;left:50%;transform:translateX(-50%)}
+.arct.bot{bottom:-2px;left:50%;transform:translateX(-50%)}
+/* MODE STRIP */
+.mstrip{display:flex;padding:4px 14px;flex-shrink:0;gap:2px}
+.ms{flex:1;text-align:center;padding:5px 2px;font-size:10px;letter-spacing:1.5px;border:1px solid rgba(0,212,255,0.07);color:rgba(0,212,255,0.22);transition:all .3s}
+.ms.act{border-color:rgba(0,212,255,0.35);color:var(--c);background:rgba(0,212,255,0.05)}
+.ms.act.grn{border-color:rgba(0,255,153,0.35);color:var(--cg);background:rgba(0,255,153,0.05)}
+.ms.act.org{border-color:rgba(255,140,0,0.35);color:var(--co);background:rgba(255,140,0,0.05)}
+/* SPEECH BOX */
+.sbox2{margin:4px 14px 5px;padding:9px 13px;border:1px solid rgba(0,212,255,0.14);border-left:3px solid var(--c);background:rgba(0,212,255,0.03);flex-shrink:0;min-height:52px}
+.slbl{font-size:10px;letter-spacing:3px;color:rgba(0,212,255,0.3);margin-bottom:4px}
+#jTxt{font-size:15px;line-height:1.75;color:#c8f0ff;min-height:28px}
+.cur{display:inline-block;width:6px;height:11px;background:var(--c);animation:cur .8s step-end infinite;vertical-align:middle;margin-left:2px}
+@keyframes cur{0%,100%{opacity:1}50%{opacity:0}}
+/* IMG PREVIEW */
+#imgPrev{display:none;width:100%;max-height:72px;object-fit:cover;border:1px solid rgba(0,212,255,0.2);margin:3px 14px;width:calc(100% - 28px)}
+#imgPrev.show{display:block}
+/* CONVO */
+.convo{flex:1;overflow-y:auto;padding:6px 14px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin;scrollbar-color:rgba(0,212,255,0.1) transparent}
+.cm{display:flex;gap:8px;animation:fin .3s ease}
+@keyframes fin{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.cm.u{flex-direction:row-reverse}
+.cav{width:32px;height:32px;border-radius:50%;border:1px solid rgba(0,212,255,0.25);display:flex;align-items:center;justify-content:center;font-family:'Orbitron',sans-serif;font-size:8px;flex-shrink:0;background:rgba(0,212,255,0.04)}
+.cav.j{border-color:rgba(0,212,255,0.4);color:var(--c)}
+.cav.u{border-color:rgba(255,140,0,0.35);color:var(--co);background:rgba(255,140,0,0.05)}
+.cb{max-width:78%;padding:9px 13px;font-size:13.5px;line-height:1.7}
+.cb.j{background:rgba(0,212,255,0.04);border:1px solid rgba(0,212,255,0.12);color:#c8f0ff}
+.cb.u{background:rgba(255,140,0,0.06);border:1px solid rgba(255,140,0,0.14);color:#ffe8c8;text-align:right}
+.hud{color:rgba(0,212,255,0.38);font-style:italic;font-size:12px}
+.cb b,.cb strong{color:var(--c)}
+.prob{color:var(--cg);font-size:11px;display:block;margin-top:4px;padding-top:4px;border-top:1px solid rgba(0,212,255,0.08)}
+.ithumb{max-width:110px;max-height:64px;object-fit:cover;margin-top:5px;border:1px solid rgba(0,212,255,0.2);display:block}
+.tdots{display:flex;gap:4px;align-items:center;padding:4px 0}
+.td{width:7px;height:7px;border-radius:50%;background:var(--co);animation:td 1.1s ease-in-out infinite}
+.td:nth-child(2){animation-delay:.2s}.td:nth-child(3){animation-delay:.4s}
+@keyframes td{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+/* INPUT BAR */
+.ibar{padding:8px 14px;border-top:1px solid var(--bord);background:rgba(1,8,16,0.97);display:flex;gap:6px;align-items:center;flex-shrink:0}
+.ipfx{font-family:'Orbitron',sans-serif;font-size:11px;color:rgba(0,212,255,0.28);letter-spacing:1px;white-space:nowrap}
+#uInp{flex:1;background:rgba(0,212,255,0.04);border:1px solid rgba(0,212,255,0.14);color:#c8f0ff;font-family:'Share Tech Mono',monospace;font-size:14px;padding:8px 10px;outline:none;transition:all .2s}
+#uInp:focus{border-color:rgba(0,212,255,0.42)}
+#uInp::placeholder{color:rgba(0,212,255,0.18)}
+.ibtn{background:rgba(0,212,255,0.05);border:1px solid rgba(0,212,255,0.17);color:var(--c);padding:9px 12px;font-family:'Orbitron',sans-serif;font-size:9px;letter-spacing:1.5px;cursor:pointer;transition:all .2s;white-space:nowrap}
+.ibtn:hover{background:rgba(0,212,255,0.13)}
+.ibtn:disabled{opacity:.3;cursor:not-allowed}
+.ibtn.mic.on{background:rgba(255,51,68,0.1);border-color:rgba(255,51,68,0.35);color:var(--cr);animation:micblink 1s ease-in-out infinite}
+@keyframes micblink{0%,100%{box-shadow:0 0 0 0 rgba(255,51,68,.3)}50%{box-shadow:0 0 0 5px rgba(255,51,68,0)}}
+.ibtn.vis{font-size:12px;border-color:rgba(170,136,255,0.2);color:var(--cv)}
+/* QUICK CMDS */
+.qb{display:block;width:100%;padding:7px 9px;margin-bottom:4px;background:rgba(0,212,255,0.03);border:1px solid rgba(0,212,255,0.09);color:rgba(0,212,255,0.45);font-family:'Share Tech Mono',monospace;font-size:11px;cursor:pointer;text-align:left;transition:all .2s}
+.qb:hover{background:rgba(0,212,255,0.08);border-color:rgba(0,212,255,0.25);color:var(--c)}
+.qb::before{content:'▶ ';opacity:.3;font-size:9px}
+/* ENV */
+.er{display:flex;justify-content:space-between;font-size:11px;padding:3px 0;border-bottom:1px solid rgba(0,212,255,0.04)}
+.el{color:rgba(0,212,255,0.3)}.ev{color:var(--c);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:120px}
+/* TOAST */
+#toast{position:fixed;top:72px;right:235px;z-index:100;font-size:11px;letter-spacing:1px;padding:7px 13px;border:1px solid rgba(0,212,255,0.28);background:rgba(0,16,30,0.97);color:var(--c);transform:translateX(110%);transition:transform .4s ease;pointer-events:none;max-width:240px}
+#toast.on{transform:translateX(0)}
+/* VOICE BAR */
+#vbar{position:fixed;bottom:52px;left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:4px;padding:5px 14px;border:1px solid rgba(255,51,68,.28);background:rgba(14,0,0,.95);font-size:11px;color:var(--cr);letter-spacing:2px;opacity:0;transition:opacity .3s;pointer-events:none}
+#vbar.on{opacity:1}
+.vbd{width:5px;height:5px;border-radius:50%;background:var(--cr);animation:blink .55s ease-in-out infinite}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(0,212,255,0.12)}
+</style>
+</head>
+<body>
+
+<!-- SETUP MODAL (shows immediately on load) -->
+<div id="setupModal">
+  <div class="sbox">
+    <div class="stitle">J.A.R.V.I.S.</div>
+    <div class="ssub">AGENT SYSTEM INITIALISATION · STARK INDUSTRIES</div>
+    <label class="slabel">AI PROVIDER</label>
+    <select class="sselect" id="provSel">
+      <option value="groq">GROQ — Free (console.groq.com)</option>
+      <option value="openrouter">OPENROUTER — Free (openrouter.ai)</option>
+    </select>
+    <label class="slabel">YOUR NAME (optional)</label>
+    <input class="sinput" id="userName" type="text" placeholder="Tony" maxlength="20">
+    <button class="sbtn" onclick="initJarvis()">◈ INITIALISE JARVIS SYSTEM</button>
+    <div class="shint">
+      Groq free key: <a href="https://console.groq.com" target="_blank">console.groq.com</a> &nbsp;|&nbsp;
+      OpenRouter free key: <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys</a><br>
+      No credit card required. Key stored locally in your browser only.<br>
+      Voice input requires HTTPS — works automatically after deploying to Vercel/Netlify.
+    </div>
+  </div>
+</div>
+
+<!-- BOOT SCREEN -->
+<div id="boot" style="display:none">
+  <div class="bL" id="bLogo">J.A.R.V.I.S.</div>
+  <div class="bl" id="bl0">STARK INDUSTRIES · AGENT SYSTEM v8.0</div>
+  <div class="bl" id="bl1">◈ INITIALISING NEURAL CORE ···</div>
+  <div class="bl" id="bl2">◈ LOADING AI ENGINE — READY ···</div>
+  <div class="bl" id="bl3">◈ VOICE SYNTHESIS MODULE — ONLINE ···</div>
+  <div class="bl" id="bl4">◈ FACE DETECTION — LOADING ···</div>
+  <div class="bl" id="bl5">◈ WEATHER FEED — OPEN-METEO CONNECTED ···</div>
+  <div class="bl" id="bl6">◈ GEOLOCATION — ACQUIRING ···</div>
+  <div class="bl o" id="bl7">◈ ALL INPUT CHANNELS ACTIVE ···</div>
+  <div class="bl g" id="bl8">◈ ALL SYSTEMS NOMINAL · STANDING BY</div>
+  <div class="bprog"><div class="bbar" id="bBar"></div></div>
+</div>
+
+<!-- CORNERS / OVERLAYS -->
+<div class="corner tl"></div><div class="corner tr"></div>
+<div class="corner bl"></div><div class="corner br"></div>
+<div id="toast">◈ NOTIFICATION</div>
+<div id="vbar"><div class="vbd"></div>LISTENING — SPEAK NOW, SIR</div>
+<div class="scanline"></div>
+
+<!-- MAIN APP -->
+<div id="app" style="display:none">
+  <div class="topbar">
+    <div class="tbl">
+      <canvas id="arcMini" width="44" height="44"></canvas>
+      <div><div class="brand">J.A.R.V.I.S.</div><div class="brands">JUST A RATHER VERY INTELLIGENT SYSTEM</div></div>
+    </div>
+    <div class="tbc">
+      <div class="citem"><div class="cv" id="clk">--:--:--</div><div class="cl" id="cdt">LOADING</div></div>
+      <div class="citem"><div class="cv" id="wTempTop" style="font-size:16px;color:rgba(0,212,255,0.65)">--°</div><div class="cl" id="wDescTop">WEATHER</div></div>
+    </div>
+    <div class="tbr">
+      <div class="titem"><div class="til">LOCATION</div><div class="tiv" id="locDisp" style="font-size:11px;color:rgba(0,212,255,0.55)">LOCATING...</div></div>
+      <div class="titem"><div class="til">PROVIDER</div><div class="tiv" id="provDisp">GROQ</div></div>
+      <div class="titem"><div class="til">STATUS</div><div class="tiv" id="statDisp" style="color:var(--cg)">ONLINE</div></div>
+      <div class="spill"><div class="dot"></div>ACTIVE</div>
+      <button class="setbtn" onclick="showSetup()">⚙</button>
+    </div>
+  </div>
+
+  <div class="body">
+    <!-- LEFT PANEL -->
+    <div class="lp">
+      <div class="ps">
+        <div class="pt">FACE RECOGNITION &nbsp;<span id="faceStat" style="color:rgba(0,212,255,0.3);font-size:10px">STANDBY</span></div>
+        <div class="camwrap">
+          <video id="faceCam" autoplay muted playsinline></video>
+          <canvas id="faceCanvas"></canvas>
+          <div class="camov">
+            <div class="cco tl"></div><div class="cco tr"></div>
+            <div class="cco bl"></div><div class="cco br"></div>
+          </div>
+          <div class="camst" id="camSt">OFFLINE</div>
+          <button class="cambtn" id="camBtn" onclick="toggleCam()">▶ START</button>
+        </div>
+      </div>
+      <div class="ps">
+        <div class="pt">SYSTEM METRICS</div>
+        <div class="mb"><div class="mbl"><span>NEURAL LOAD</span><span id="nv">72%</span></div><div class="mbt"><div class="mbf" id="nb" style="width:72%"></div></div></div>
+        <div class="mb"><div class="mbl"><span>MEMORY</span><span id="mv">60%</span></div><div class="mbt"><div class="mbf" id="mb2" style="width:60%"></div></div></div>
+        <div class="mb"><div class="mbl"><span>NETWORK</span><span id="ntv">88%</span></div><div class="mbt"><div class="mbf" id="ntb" style="width:88%"></div></div></div>
+        <div class="mb"><div class="mbl"><span>ARC POWER</span><span>100%</span></div><div class="mbt"><div class="mbf mbfg" style="width:100%"></div></div></div>
+        <div class="mb"><div class="mbl"><span>AI SPEED</span><span id="tpsV">--</span></div><div class="mbt"><div class="mbf" id="tpsB" style="width:0%"></div></div></div>
+      </div>
+      <canvas id="wvC" width="200" height="42" style="display:block;flex-shrink:0;border-bottom:1px solid rgba(0,212,255,0.06)"></canvas>
+      <div class="ps psg">
+        <div class="pt">SYSTEM LOG</div>
+        <div class="logsc" id="logEl"></div>
+      </div>
+    </div>
+
+    <!-- CENTER -->
+    <div class="center">
+      <div class="arcwrap">
+        <div class="arct top" id="arcTop">AGENT SYSTEM ONLINE</div>
+        <canvas id="arcM" width="176" height="176"></canvas>
+        <div class="arct bot" id="arcBot">ALL CHANNELS ACTIVE</div>
+      </div>
+      <div class="mstrip">
+        <div class="ms" id="ms-text">TEXT</div>
+        <div class="ms" id="ms-voice">VOICE</div>
+        <div class="ms" id="ms-vision">VISION</div>
+        <div class="ms" id="ms-face">FACE</div>
+        <div class="ms act" id="ms-agent">AGENT</div>
+      </div>
+      <div class="sbox2">
+        <div class="slbl">J.A.R.V.I.S. ◈ ACTIVE CHANNEL</div>
+        <div id="jTxt">Initialising agent matrix...</div>
+      </div>
+      <img id="imgPrev" alt="">
+      <div class="convo" id="convo"></div>
+      <div class="ibar">
+        <div class="ipfx">SIR ▶</div>
+        <input type="text" id="uInp" placeholder="Type, speak, or capture image..." autocomplete="off">
+        <input type="file" id="imgFile" accept="image/*" style="display:none" onchange="handleImg(event)">
+        <button class="ibtn mic" id="micBtn" title="Voice Input">🎤</button>
+        <button class="ibtn vis" title="Capture from camera" onclick="capFrame()">📸</button>
+        <button class="ibtn vis" title="Upload image" onclick="document.getElementById('imgFile').click()">🖼</button>
+        <button class="ibtn" id="sendBtn" onclick="sendMsg()">SEND</button>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="rp">
+      <div class="ps">
+        <div class="pt">WEATHER &nbsp;<span style="color:var(--cg);font-size:10px">LIVE</span></div>
+        <div class="wtbig">
+          <div class="wtemp" id="wTemp">--°C</div>
+          <div class="wdesc" id="wDesc">ACQUIRING DATA</div>
+          <div class="wloc" id="wLoc">LOCATING...</div>
+        </div>
+        <div class="wgrid">
+          <div class="wcell"><div class="wcl">FEELS LIKE</div><div class="wcv" id="wFeel">--</div></div>
+          <div class="wcell"><div class="wcl">HUMIDITY</div><div class="wcv" id="wHum">--</div></div>
+          <div class="wcell"><div class="wcl">WIND</div><div class="wcv" id="wWind">--</div></div>
+          <div class="wcell"><div class="wcl">UV INDEX</div><div class="wcv" id="wUV">--</div></div>
+        </div>
+      </div>
+      <div class="ps">
+        <div class="pt" style="display:flex;justify-content:space-between">PROJECTS <button onclick="addProject()" style="background:none;border:none;color:rgba(0,212,255,0.4);cursor:pointer;font-size:14px;line-height:1">+</button></div>
+        <div id="projList"></div>
+        <button class="addbtn" onclick="addProject()">+ ADD PROJECT</button>
+      </div>
+      <div class="ps">
+        <div class="pt">NOTIFICATIONS &nbsp;<span id="notifCnt" style="color:var(--co);font-size:10px">0</span></div>
+        <div id="notifFeed" style="max-height:100px;overflow-y:auto;scrollbar-width:none"></div>
+      </div>
+      <div class="psg">
+        <div class="pt">QUICK COMMANDS</div>
+        <button class="qb" onclick="qc('Give me a full morning briefing.')">MORNING BRIEFING</button>
+        <button class="qb" onclick="qc('Run a full system diagnostics report.')">DIAGNOSTICS</button>
+        <button class="qb" onclick="qc('What is the global threat assessment?')">THREAT SCAN</button>
+        <button class="qb" onclick="qc('Give me 3 approaches: how do I get more done?')">3 APPROACHES</button>
+        <button class="qb" onclick="qc('Initiate suit assembly protocol.')">SUIT UP 🔴</button>
+        <button class="qb" onclick="qc('Give me a weather briefing for this week.')">WEATHER BRIEF</button>
+        <button class="qb" onclick="qc('Tell me a joke in JARVIS style.')">STARK HUMOR</button>
+        <button class="qb" onclick="qc('List all your capabilities.')">CAPABILITIES</button>
+        <button class="qb" onclick="qc('Give me a motivational speech.')">MOTIVATE ME</button>
+        <button class="qb" onclick="qc('Analyse the image I just captured.')">ANALYSE IMAGE</button>
+        <div class="pt" style="margin-top:8px">ENVIRONMENT</div>
+        <div class="er"><span class="el">SESSION</span><span class="ev" id="sessT">00:00</span></div>
+        <div class="er"><span class="el">TIME ZONE</span><span class="ev" id="tzDisp">--</span></div>
+        <div class="er"><span class="el">FACE DETECT</span><span class="ev" id="faceDisp" style="color:rgba(0,212,255,0.35)">STANDBY</span></div>
+        <div class="er"><span class="el">VOICE</span><span class="ev" style="color:var(--cg)">BROWSER TTS</span></div>
+        <div class="er"><span class="el">WEATHER API</span><span class="ev" style="color:var(--cg)">OPEN-METEO</span></div>
+        <div class="er"><span class="el">DEPLOY</span><span class="ev" style="color:var(--cg)">VERCEL/NETLIFY</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+//  J.A.R.V.I.S. AGENT SYSTEM
+//  Fixed version — no blocking scripts
+// ══════════════════════════════════════════
+
+var S = {
+  apiKey:'', provider:'groq', userName:'Sir',
+  isTalking:false, isListening:false, isProcessing:false,
+  cameraActive:false, faceModel:null, arcMode:'idle',
+  history:[], capturedImg:null, weather:null, location:null,
+  sessionStart:Date.now(), arcAngle:0, miniAngle:0,
+  synth:window.speechSynthesis, britishVoice:null,
+  projects:[], notifCount:0, toastTimer:null
+};
+
+// ── SETUP ──
+function initJarvis() {
+  S.provider = document.getElementById('provSel').value;
+  S.userName = document.getElementById('userName').value.trim() || 'Sir';
+  localStorage.setItem('j_prov', S.provider);
+  localStorage.setItem('j_name', S.userName);
+  localStorage.setItem('j_setup', '1');
+  document.getElementById('setupModal').classList.add('hidden');
+  document.getElementById('provDisp').textContent = S.provider.toUpperCase();
+  runBoot();
+}
+
+function showSetup() {
+  document.getElementById('setupModal').classList.remove('hidden');
+  document.getElementById('provSel').value = S.provider;
+}
+
+// On page load — check for saved key or show setup
+document.addEventListener('DOMContentLoaded', function() {
+  var setup = localStorage.getItem('j_setup');
+  var p = localStorage.getItem('j_prov') || 'groq';
+  var n = localStorage.getItem('j_name') || 'Sir';
+  S.projects = JSON.parse(localStorage.getItem('j_proj') || '[]');
+  renderProj();
+  if (setup) {
+    S.provider = p; S.userName = n;
+    document.getElementById('provSel').value = p;
+    if (document.getElementById('userName')) document.getElementById('userName').value = n;
+    document.getElementById('setupModal').classList.add('hidden');
+    document.getElementById('provDisp').textContent = p.toUpperCase();
+    runBoot();
+  }
+  // Start canvas animations regardless
+  loadVoice();
+  drawArc();
+  drawMini();
+  drawWave();
+  startTick();
+});
+
+// ── BOOT ──
+function runBoot() {
+  var bootEl = document.getElementById('boot');
+  bootEl.style.display = 'flex';
+  setTimeout(function() { document.getElementById('bLogo').classList.add('on'); }, 300);
+  for (var i = 0; i < 9; i++) {
+    (function(idx) {
+      setTimeout(function() {
+        var el = document.getElementById('bl' + idx);
+        if (el) el.classList.add('on');
+      }, 800 + idx * 280);
+    })(i);
+  }
+  var pct = 0;
+  var bi = setInterval(function() {
+    pct += 1.2;
+    document.getElementById('bBar').style.width = Math.min(pct, 100) + '%';
+    if (pct >= 100) clearInterval(bi);
+  }, 36);
+  setTimeout(function() {
+    bootEl.classList.add('out');
+    setTimeout(function() {
+      bootEl.style.display = 'none';
+      document.getElementById('app').style.display = 'flex';
+      onReady();
+    }, 1200);
+  }, 4000);
+}
+
+var isHttps2 = location.protocol === 'https:' || location.hostname === 'localhost';
+function onReady() {
+  var h = new Date().getHours();
+  var greet = h < 12
+    ? 'Good morning, ' + S.userName + '. All systems are at 100%. The Mark-85 HUD is active and I am fully operational.'
+    : h < 17
+    ? 'Good afternoon, ' + S.userName + '. [Neural core synced.] All primary systems are nominal and I am at your disposal.'
+    : 'Good evening, ' + S.userName + '. [Initiating night protocols.] All systems secure. How may I assist?';
+  typeText(greet, true);
+  addConvo('j', greet);
+  sysLog('Agent system online', 'ok');
+  sysLog('Provider: ' + S.provider.toUpperCase(), 'ok');
+  sysLog('Model: ' + (S.provider==='groq'?'llama-3.1-8b-instant':'google/gemma-2-9b-it:free'), 'ok');
+  if (!isHttps2) sysLog('Voice: deploy to Vercel for voice', 'warn');
+  addNotif('System initialised', 'ok');
+  getLocation();
+  loadFace();
+  setTimeout(proactive, 35000);
+}
+
+// ── VOICE SYNTHESIS ──
+function loadVoice() {
+  function tryLoad() {
+    var vs = S.synth.getVoices();
+    S.britishVoice = vs.find(function(v) { return v.lang === 'en-GB' && v.name.toLowerCase().includes('male'); })
+      || vs.find(function(v) { return v.lang === 'en-GB'; })
+      || vs.find(function(v) { return v.name.toLowerCase().includes('daniel'); })
+      || vs.find(function(v) { return v.lang.startsWith('en'); });
+  }
+  tryLoad();
+  if (S.synth.onvoiceschanged !== undefined) S.synth.onvoiceschanged = tryLoad;
+}
+
+function speak(text) {
+  if (!S.synth) return;
+  var clean = text.replace(/\[([^\]]+)\]/g, '').replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/◈[^\n]*/g, '').replace(/\n/g, ' ').trim().substring(0, 300);
+  if (!clean) return;
+  S.synth.cancel();
+  var u = new SpeechSynthesisUtterance(clean);
+  if (S.britishVoice) u.voice = S.britishVoice;
+  u.rate = 0.87; u.pitch = 0.88; u.volume = 0.92;
+  u.onstart = function() { S.isTalking = true; S.arcMode = 'speaking'; setModeGrn('voice'); };
+  u.onend = function() { S.isTalking = false; S.arcMode = 'idle'; clearModes(); setModeAct('agent'); };
+  S.synth.speak(u);
+}
+
+// ── TYPEWRITER ──
+var typeTimer;
+function typeText(text, doSpeak) {
+  clearTimeout(typeTimer);
+  var el = document.getElementById('jTxt');
+  var i = 0;
+  function next() {
+    if (i <= text.length) {
+      el.innerHTML = fmtHtml(text.substring(0, i)) + '<span class="cur"></span>';
+      i++; typeTimer = setTimeout(next, 15);
+    } else {
+      el.innerHTML = fmtHtml(text);
+      if (doSpeak) speak(text);
+    }
+  }
+  next();
+}
+
+function fmtHtml(t) {
+  return t
+    .replace(/\[([^\]]+)\]/g, '<em class="hud">[$1]</em>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/Probability of Success[:\s]+([^\n.]+)/gi, '<span class="prob">◈ PROBABILITY: $1</span>')
+    .replace(/\n/g, '<br>');
+}
+
+// ── CONVO ──
+function addConvo(role, text, imgSrc) {
+  var feed = document.getElementById('convo');
+  var w = document.createElement('div'); w.className = 'cm' + (role === 'u' ? ' u' : '');
+  var av = document.createElement('div'); av.className = 'cav ' + (role === 'u' ? 'u' : 'j');
+  av.textContent = role === 'u' ? S.userName.substring(0, 3).toUpperCase() : 'JAR';
+  var b = document.createElement('div'); b.className = 'cb ' + (role === 'u' ? 'u' : 'j');
+  b.innerHTML = fmtHtml(text);
+  if (imgSrc) { var img = document.createElement('img'); img.src = imgSrc; img.className = 'ithumb'; b.appendChild(img); }
+  w.appendChild(av); w.appendChild(b); feed.appendChild(w);
+  feed.scrollTop = feed.scrollHeight;
+}
+
+// ── AI CALL ──
+async function callAI(messages, sysPrompt, imgB64) {
+  // Calls our secure Vercel serverless endpoint — API key never leaves the server
+  var t0 = Date.now();
+  var res = await fetch('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messages: messages,
+      systemPrompt: sysPrompt,
+      imageBase64: imgB64 || null,
+      provider: S.provider
+    })
+  });
+  var data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Server error ' + res.status);
+  var elapsed = (Date.now() - t0) / 1000;
+  var tokens = data.usage && data.usage.completion_tokens ? data.usage.completion_tokens : 0;
+  var tps = Math.round(tokens / elapsed);
+  if (tps > 0) {
+    document.getElementById('tpsV').textContent = tps + '/s';
+    document.getElementById('tpsB').style.width = Math.min(tps / 300 * 100, 100) + '%';
+  }
+  return data.reply;
+}
+
+var SYS = 'You are J.A.R.V.I.S. (Just A Rather Very Intelligent System) by Stark Industries. British, sophisticated, slightly sarcastic, fiercely loyal. Address user as "Sir" or by name. Use [HUD meta-language] for dramatic ops. For problems give "**The Tactical Approach**", "**The Efficient Approach**", "**The Stark Approach**". End plans with "Probability of Success: XX%". For images: analyse as advanced vision scanners. Sharp and punchy. Bold key terms with **double asterisks**. Keep under 200 words unless deep analysis needed.';
+
+// ── SEND ──
+async function sendMsg() {
+  var inp = document.getElementById('uInp');
+  var text = inp.value.trim();
+  if ((!text && !S.capturedImg) || S.isProcessing) return;
+  inp.value = '';
+  S.isProcessing = true;
+  document.getElementById('sendBtn').disabled = true;
+  S.arcMode = 'thinking';
+  setModeOrg('agent');
+
+  var displayText = text || (S.capturedImg ? '[Image analysis]' : '...');
+  addConvo('u', displayText, S.capturedImg ? 'data:image/jpeg;base64,' + S.capturedImg : null);
+  S.history.push({role:'user', content: text || 'Analyse this image.'});
+
+  var feed = document.getElementById('convo');
+  var tw = document.createElement('div'); tw.className = 'cm'; tw.id = 'typ';
+  tw.innerHTML = '<div class="cav j">JAR</div><div class="cb j"><div class="tdots"><div class="td"></div><div class="td"></div><div class="td"></div></div></div>';
+  feed.appendChild(tw); feed.scrollTop = feed.scrollHeight;
+
+  document.getElementById('arcTop').textContent = 'PROCESSING — NEURAL CORE ACTIVE';
+  document.getElementById('arcBot').textContent = S.provider.toUpperCase() + ' ENGINE ACTIVE';
+
+  try {
+    var wCtx = S.weather ? 'Weather: ' + S.weather.temp + '°C ' + S.weather.desc + ', humidity ' + S.weather.humidity + '%, wind ' + S.weather.wind + 'km/h. Location: ' + (S.location ? S.location.city : 'unknown') + '.' : '';
+    var sys = SYS + (wCtx ? '\n\nLive data: ' + wCtx : '');
+    var reply = await callAI(S.history.slice(), sys, S.capturedImg || null);
+    var typEl = document.getElementById('typ'); if (typEl) typEl.remove();
+    S.history.push({role:'assistant', content:reply});
+    typeText(reply, true);
+    addConvo('j', reply);
+    sysLog('Response delivered', 'ok');
+    addNotif('AI responded', 'info');
+  } catch (e) {
+    var typEl2 = document.getElementById('typ'); if (typEl2) typEl2.remove();
+    var err = 'Sir, I encountered an error: ' + e.message + '. Please verify your API key in settings (⚙).';
+    typeText(err, true); addConvo('j', err);
+    sysLog('API error: ' + e.message, 'err');
+    addNotif('API error — check key', 'err');
+  }
+
+  S.capturedImg = null;
+  var prev = document.getElementById('imgPrev'); prev.src = ''; prev.className = '';
+  S.isProcessing = false;
+  document.getElementById('sendBtn').disabled = false;
+  S.arcMode = 'idle';
+  clearModes(); setModeAct('agent');
+  document.getElementById('arcTop').textContent = 'AGENT SYSTEM ONLINE';
+  document.getElementById('arcBot').textContent = 'ALL CHANNELS ACTIVE';
+  document.getElementById('uInp').focus();
+}
+
+function qc(t) { document.getElementById('uInp').value = t; sendMsg(); }
+document.addEventListener('DOMContentLoaded', function() {
+  document.getElementById('sendBtn').addEventListener('click', sendMsg);
+  document.getElementById('uInp').addEventListener('keydown', function(e) { if (e.key === 'Enter') sendMsg(); });
+});
+
+// ── MODES ──
+function clearModes() { ['text','voice','vision','face','agent'].forEach(function(id) { var el = document.getElementById('ms-'+id); if (el) el.className = 'ms'; }); }
+function setModeAct(id) { var el = document.getElementById('ms-'+id); if (el) el.className = 'ms act'; }
+function setModeGrn(id) { var el = document.getElementById('ms-'+id); if (el) el.className = 'ms act grn'; }
+function setModeOrg(id) { var el = document.getElementById('ms-'+id); if (el) el.className = 'ms act org'; }
+
+// ── IMAGE ──
+function handleImg(e) {
+  var file = e.target.files[0]; if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(ev) {
+    S.capturedImg = ev.target.result.split(',')[1];
+    var prev = document.getElementById('imgPrev'); prev.src = ev.target.result; prev.className = 'show';
+    clearModes(); setModeAct('vision');
+    showToast('Image loaded — ready for analysis');
+    sysLog('Image loaded for vision', 'ok');
+  };
+  reader.readAsDataURL(file);
+}
+
+function capFrame() {
+  var video = document.getElementById('faceCam');
+  if (!S.cameraActive || !video.srcObject) { showToast('Start camera first'); return; }
+  var c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight;
+  c.getContext('2d').drawImage(video, 0, 0);
+  var dataUrl = c.toDataURL('image/jpeg', 0.8);
+  S.capturedImg = dataUrl.split(',')[1];
+  var prev = document.getElementById('imgPrev'); prev.src = dataUrl; prev.className = 'show';
+  document.getElementById('uInp').value = 'Analyse what you see in this image, JARVIS.';
+  clearModes(); setModeAct('vision');
+  showToast('Frame captured');
+  sysLog('Camera frame captured', 'ok');
+}
+
+// ── FACE DETECTION (loads TF async) ──
+function loadFace() {
+  var s1 = document.createElement('script');
+  s1.src = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0/dist/tf.min.js';
+  s1.onload = function() {
+    var s2 = document.createElement('script');
+    s2.src = 'https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface@0.0.7/dist/blazeface.js';
+    s2.onload = function() {
+      blazeface.load().then(function(model) {
+        S.faceModel = model;
+        document.getElementById('faceStat').textContent = 'READY';
+        document.getElementById('faceStat').style.color = 'var(--cg)';
+        sysLog('Face detection ready', 'ok');
+      }).catch(function(e) { sysLog('Face model failed', 'warn'); });
+    };
+    document.head.appendChild(s2);
+  };
+  s1.onerror = function() { sysLog('TF.js failed to load', 'warn'); };
+  document.head.appendChild(s1);
+}
+
+function toggleCam() {
+  if (!S.cameraActive) {
+    navigator.mediaDevices.getUserMedia({video:{width:200,height:136,facingMode:'user'}}).then(function(stream) {
+      var video = document.getElementById('faceCam');
+      video.srcObject = stream; video.play();
+      S.cameraActive = true;
+      document.getElementById('camBtn').textContent = '■ STOP';
+      document.getElementById('camSt').textContent = 'ACTIVE';
+      document.getElementById('camSt').style.color = 'var(--cg)';
+      sysLog('Camera online', 'ok');
+      addNotif('Camera feed active', 'ok');
+      runFace();
+    }).catch(function(e) { sysLog('Camera denied', 'err'); addNotif('Camera denied', 'err'); });
+  } else {
+    var video = document.getElementById('faceCam');
+    if (video.srcObject) video.srcObject.getTracks().forEach(function(t) { t.stop(); });
+    video.srcObject = null; S.cameraActive = false;
+    document.getElementById('camBtn').textContent = '▶ START';
+    document.getElementById('camSt').textContent = 'OFFLINE';
+    document.getElementById('camSt').style.color = 'rgba(0,212,255,0.6)';
+    document.getElementById('faceDisp').textContent = 'STANDBY';
+    var fCtx = document.getElementById('faceCanvas').getContext('2d');
+    fCtx.clearRect(0, 0, 200, 136);
+    clearModes(); setModeAct('agent');
+  }
+}
+
+function runFace() {
+  var video = document.getElementById('faceCam');
+  var canvas = document.getElementById('faceCanvas');
+  canvas.width = 200; canvas.height = 136;
+  var ctx = canvas.getContext('2d');
+  function detect() {
+    if (!S.cameraActive) return;
+    if (S.faceModel && video.readyState >= 2) {
+      S.faceModel.estimateFaces(video, false).then(function(preds) {
+        ctx.clearRect(0, 0, 200, 136);
+        var sx = 200 / (video.videoWidth || 200), sy = 136 / (video.videoHeight || 136);
+        if (preds.length > 0) {
+          document.getElementById('faceDisp').textContent = 'DETECTED (' + preds.length + ')';
+          document.getElementById('faceDisp').style.color = 'var(--cg)';
+          setModeGrn('face');
+          preds.forEach(function(p) {
+            var x1 = p.topLeft[0]*sx, y1 = p.topLeft[1]*sy, x2 = p.bottomRight[0]*sx, y2 = p.bottomRight[1]*sy;
+            var bw = x2-x1, bh = y2-y1, cs = 9;
+            ctx.strokeStyle = 'rgba(0,255,153,0.85)'; ctx.lineWidth = 1.5; ctx.setLineDash([4,3]);
+            ctx.strokeRect(x1, y1, bw, bh); ctx.setLineDash([]);
+            ctx.strokeStyle = 'var(--cg)'; ctx.lineWidth = 2;
+            [[x1,y1],[x1+bw,y1],[x1,y1+bh],[x1+bw,y1+bh]].forEach(function(pt) {
+              var dx = pt[0]===x1?1:-1, dy = pt[1]===y1?1:-1;
+              ctx.beginPath(); ctx.moveTo(pt[0],pt[1]+dy*cs); ctx.lineTo(pt[0],pt[1]); ctx.lineTo(pt[0]+dx*cs,pt[1]); ctx.stroke();
+            });
+            ctx.fillStyle = 'rgba(0,255,153,0.8)'; ctx.font = 'bold 7px Share Tech Mono';
+            ctx.fillText('ID-' + Math.floor(Math.random()*900+100), x1, y1 > 10 ? y1-3 : y1+bh+9);
+            if (p.landmarks) p.landmarks.forEach(function(lm) { ctx.beginPath(); ctx.arc(lm[0]*sx,lm[1]*sy,2,0,Math.PI*2); ctx.fillStyle='rgba(0,212,255,0.7)'; ctx.fill(); });
+          });
+        } else {
+          document.getElementById('faceDisp').textContent = 'SCANNING...';
+          document.getElementById('faceDisp').style.color = 'rgba(0,212,255,0.35)';
+          if (!S.isTalking && !S.isProcessing) { clearModes(); setModeAct('agent'); }
+        }
+        if (S.cameraActive) requestAnimationFrame(detect);
+      }).catch(function() { if (S.cameraActive) requestAnimationFrame(detect); });
+    } else {
+      if (S.cameraActive) setTimeout(function() { requestAnimationFrame(detect); }, 200);
+    }
+  }
+  requestAnimationFrame(detect);
+}
+
+// ── WEATHER ──
+function getLocation() {
+  if (!navigator.geolocation) { sysLog('Geolocation unavailable', 'warn'); return; }
+  navigator.geolocation.getCurrentPosition(function(pos) {
+    var lat = pos.coords.latitude, lon = pos.coords.longitude;
+    sysLog('Location: ' + lat.toFixed(2) + ',' + lon.toFixed(2), 'ok');
+    fetchWeather(lat, lon);
+    fetch('https://nominatim.openstreetmap.org/reverse?lat=' + lat + '&lon=' + lon + '&format=json')
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        var city = d.address && (d.address.city || d.address.town || d.address.village || d.address.county) || 'Unknown';
+        var cc = d.address && d.address.country_code ? d.address.country_code.toUpperCase() : '';
+        S.location = {city:city, country:cc};
+        document.getElementById('locDisp').textContent = city + (cc ? ', ' + cc : '');
+        document.getElementById('wLoc').textContent = city + (cc ? ', ' + cc : '');
+        addNotif('Location: ' + city, 'ok');
+        sysLog('City: ' + city, 'ok');
+      }).catch(function() { sysLog('Geocoding failed', 'warn'); });
+  }, function() { sysLog('Location denied', 'warn'); });
+}
+
+function fetchWeather(lat, lon) {
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m,uv_index,weather_code&wind_speed_unit=kmh')
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      var c = d.current;
+      var desc = wDesc(c.weather_code);
+      S.weather = {temp:Math.round(c.temperature_2m), feel:Math.round(c.apparent_temperature), humidity:c.relative_humidity_2m, wind:Math.round(c.wind_speed_10m), uv:c.uv_index, desc:desc};
+      document.getElementById('wTemp').textContent = S.weather.temp + '°C';
+      document.getElementById('wDesc').textContent = desc.toUpperCase();
+      document.getElementById('wFeel').textContent = S.weather.feel + '°C';
+      document.getElementById('wHum').textContent = S.weather.humidity + '%';
+      document.getElementById('wWind').textContent = S.weather.wind + ' km/h';
+      document.getElementById('wUV').textContent = S.weather.uv;
+      document.getElementById('wTempTop').textContent = S.weather.temp + '°C';
+      document.getElementById('wDescTop').textContent = desc.substring(0, 10).toUpperCase();
+      sysLog('Weather: ' + S.weather.temp + '°C ' + desc, 'ok');
+      addNotif('Weather: ' + S.weather.temp + '°C ' + desc, 'info');
+    }).catch(function() { sysLog('Weather fetch failed', 'warn'); });
+}
+
+function wDesc(code) {
+  if (code === 0) return 'Clear sky';
+  if (code <= 2) return 'Partly cloudy';
+  if (code === 3) return 'Overcast';
+  if (code <= 49) return 'Foggy';
+  if (code <= 59) return 'Drizzle';
+  if (code <= 69) return 'Rain';
+  if (code <= 79) return 'Snow';
+  if (code <= 82) return 'Showers';
+  return 'Thunderstorm';
+}
+
+// ── NOTIFICATIONS ──
+function addNotif(msg, type) {
+  type = type || 'warn';
+  S.notifCount = (S.notifCount || 0) + 1;
+  var n = new Date(), t = n.getHours() + ':' + String(n.getMinutes()).padStart(2, '0');
+  var el = document.getElementById('notifFeed');
+  var d = document.createElement('div'); d.className = 'notif ' + type;
+  d.innerHTML = '◈ ' + msg + '<div class="ntime">' + t + '</div>';
+  el.insertBefore(d, el.firstChild);
+  if (el.children.length > 8) el.removeChild(el.lastChild);
+  var cnt = document.getElementById('notifCnt');
+  if (cnt) cnt.textContent = S.notifCount;
+  showToast(msg);
+}
+
+// ── PROJECTS ──
+function addProject() {
+  var name = prompt('Project name:'); if (!name) return;
+  S.projects.push({name:name, progress:Math.floor(Math.random()*80)+10, status:'Active'});
+  localStorage.setItem('j_proj', JSON.stringify(S.projects));
+  renderProj(); addNotif('Project: ' + name, 'ok');
+}
+function renderProj() {
+  var el = document.getElementById('projList'); if (!el) return;
+  el.innerHTML = '';
+  if (S.projects.length === 0) { el.innerHTML = '<div style="font-size:11px;color:rgba(0,212,255,0.28);padding:6px 0">No projects yet.</div>'; return; }
+  S.projects.slice(0, 4).forEach(function(p) {
+    var d = document.createElement('div'); d.className = 'pitem';
+    d.onclick = function() { document.getElementById('uInp').value = 'Status update on project: ' + p.name; };
+    d.innerHTML = '<div class="pname">' + p.name + '</div><div class="pbar"><div class="pfill" style="width:' + p.progress + '%"></div></div><div class="pmeta"><span>' + p.progress + '%</span><span>' + p.status + '</span></div>';
+    el.appendChild(d);
+  });
+}
+
+// ── LOG ──
+function sysLog(msg, type) {
+  var n = new Date(), t = [n.getHours(), n.getMinutes(), n.getSeconds()].map(function(x) { return String(x).padStart(2,'0'); }).join(':');
+  var el = document.getElementById('logEl'); if (!el) return;
+  var d = document.createElement('div'); d.className = 'le';
+  d.innerHTML = '<span class="lt">' + t + '</span><span class="lm ' + (type||'') + '">' + msg + '</span>';
+  el.appendChild(d);
+  if (el.children.length > 18) el.removeChild(el.children[0]);
+  el.scrollTop = el.scrollHeight;
+}
+
+// ── TOAST ──
+function showToast(msg) {
+  var t = document.getElementById('toast'); if (!t) return;
+  t.textContent = '◈ ' + String(msg).substring(0, 50);
+  t.classList.add('on'); clearTimeout(S.toastTimer);
+  S.toastTimer = setTimeout(function() { t.classList.remove('on'); }, 3000);
+}
+
+// ── PROACTIVE ──
+var proMsgs = [
+  function() { return 'Sir, background diagnostics complete. All systems nominal. No anomalies detected.'; },
+  function() { return 'A brief note, ' + S.userName + ' — your session is running optimally. The Arc Reactor remains at 100%.'; },
+  function() { return 'Perimeter sweep complete, ' + S.userName + '. Network secured. No unauthorised access detected.'; },
+  function() { return 'Sir, I have been monitoring global data feeds. Current threat assessment remains minimal. You are secure.'; }
+];
+var proIdx = 0;
+function proactive() {
+  var msg = proMsgs[proIdx % proMsgs.length]();
+  proIdx++;
+  typeText(msg, true); addConvo('j', msg);
+  addNotif('Proactive update', 'info');
+  setTimeout(proactive, 38000 + Math.random() * 22000);
+}
+
+// ── VOICE RECOGNITION ──
+document.addEventListener('DOMContentLoaded', function() {
+  var micBtn = document.getElementById('micBtn');
+  var vbar = document.getElementById('vbar');
+  if (!micBtn) return;
+  // Voice requires HTTPS — works on Vercel/Netlify, not on local file://
+  var isHttps = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  if (!isHttps) {
+    micBtn.style.opacity = '0.5';
+    micBtn.title = 'Voice needs HTTPS — will work after deploying to Vercel/Netlify';
+    micBtn.addEventListener('click', function() {
+      showToast('Voice requires HTTPS. Deploy to Vercel/Netlify for voice to work.');
+      addNotif('Voice: needs HTTPS — deploy to Vercel', 'warn');
+      sysLog('Voice blocked: file:// protocol', 'warn');
+    });
+    sysLog('Voice disabled — needs HTTPS (works on Vercel)', 'warn');
+  } else if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var rec = new SR(); rec.lang = 'en-US'; rec.continuous = false; rec.interimResults = false;
+    rec.onstart = function() {
+      micBtn.classList.add('on'); if (vbar) vbar.classList.add('on');
+      S.isListening = true; setModeGrn('voice'); if (S.synth) S.synth.cancel();
+      sysLog('Voice recognition started', 'ok');
+    };
+    rec.onresult = function(e) {
+      var t = e.results[0][0].transcript;
+      document.getElementById('uInp').value = t;
+      micBtn.classList.remove('on'); if (vbar) vbar.classList.remove('on');
+      S.isListening = false;
+      showToast('Heard: "' + t.substring(0,35) + '"');
+      sysLog('Voice captured: ' + t.substring(0,30), 'ok');
+      clearModes(); setModeAct('agent');
+      setTimeout(sendMsg, 350);
+    };
+    rec.onerror = function(e) {
+      micBtn.classList.remove('on'); if (vbar) vbar.classList.remove('on'); S.isListening = false;
+      var msg = {
+        'not-allowed': 'Microphone blocked — allow mic in browser settings',
+        'no-speech': 'No speech detected — try again',
+        'network': 'Network error — check connection',
+        'audio-capture': 'No microphone found',
+        'aborted': 'Cancelled'
+      }[e.error] || ('Voice error: ' + e.error);
+      showToast(msg); sysLog(msg, 'err');
+      addNotif(msg, 'err');
+    };
+    rec.onend = function() {
+      micBtn.classList.remove('on'); if (vbar) vbar.classList.remove('on'); S.isListening = false;
+    };
+    micBtn.addEventListener('click', function() {
+      try { S.isListening ? rec.stop() : rec.start(); } catch(err) {
+        showToast('Voice error: ' + err.message); sysLog('Voice: ' + err.message, 'err');
+      }
+    });
+    sysLog('Voice recognition ready', 'ok');
+  } else {
+    micBtn.style.opacity = '0.3';
+    micBtn.title = 'Voice not supported in this browser — use Chrome or Edge';
+    micBtn.addEventListener('click', function() { showToast('Use Chrome or Edge for voice input'); });
+    sysLog('Voice: browser not supported (use Chrome)', 'warn');
+  }
+});
+
+// ── CLOCK ──
+function startTick() {
+  function tick() {
+    var n = new Date();
+    var clk = document.getElementById('clk'); if (clk) clk.textContent = [n.getHours(),n.getMinutes(),n.getSeconds()].map(function(x){return String(x).padStart(2,'0');}).join(':');
+    var D = ['SUN','MON','TUE','WED','THU','FRI','SAT'], M = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    var cdt = document.getElementById('cdt'); if (cdt) cdt.textContent = D[n.getDay()] + ' ' + n.getDate() + ' ' + M[n.getMonth()];
+    var sess = document.getElementById('sessT'); if (sess) { var s = Math.floor((Date.now()-S.sessionStart)/1000); sess.textContent = String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
+    var tz = document.getElementById('tzDisp'); if (tz) { var off = -(n.getTimezoneOffset()/60); tz.textContent = 'UTC' + (off>=0?'+':'') + off; }
+    if (Math.random() < 0.07) { drift('nv','nb',60,85); drift('mv','mb2',48,72); drift('ntv','ntb',75,99); }
+  }
+  setInterval(tick, 1000); tick();
+}
+function drift(vi, bi, lo, hi) {
+  var v = Math.round(lo + Math.random()*(hi-lo));
+  var vel = document.getElementById(vi); if (vel) vel.textContent = v + '%';
+  var bel = document.getElementById(bi); if (bel) bel.style.width = v + '%';
+}
+
+// ── ARC REACTOR MAIN ──
+function drawArc() {
+  var canvas = document.getElementById('arcM'); if (!canvas) { requestAnimationFrame(drawArc); return; }
+  var c = canvas.getContext('2d'), cx = 88, cy = 88;
+  var t = Date.now() / 1000;
+  var gp = 0.5 + 0.5 * Math.sin(t * (S.arcMode==='speaking'?7:S.arcMode==='thinking'?4:1.5));
+  var col = S.arcMode==='thinking'?'255,160,0':S.arcMode==='alert'?'255,50,50':'0,212,255';
+  c.clearRect(0, 0, 176, 176);
+  var halo = c.createRadialGradient(cx,cy,50,cx,cy,88);
+  halo.addColorStop(0,'rgba('+col+','+(0.07*gp)+')'); halo.addColorStop(1,'transparent');
+  c.fillStyle = halo; c.beginPath(); c.arc(cx,cy,88,0,Math.PI*2); c.fill();
+  [[80,1.3,[7,5],0.45],[68,1.1,[5,10],-0.7],[56,0.9,[3,8],1.1],[43,0.7,[6,4],-0.35]].forEach(function(r) {
+    c.save(); c.translate(cx,cy); c.rotate(S.arcAngle*r[3]);
+    c.beginPath(); c.arc(0,0,r[0],0,Math.PI*2); c.setLineDash(r[2]);
+    c.strokeStyle='rgba('+col+','+(0.2+0.18*gp)+')'; c.lineWidth=r[1]; c.stroke(); c.restore();
+  });
+  c.setLineDash([]);
+  c.save(); c.translate(cx,cy); c.rotate(S.arcAngle*0.25);
+  c.beginPath(); for (var i=0;i<6;i++){var a=i*Math.PI/3;c.lineTo(Math.cos(a)*28,Math.sin(a)*28);} c.closePath();
+  c.strokeStyle='rgba('+col+','+(0.4+0.25*gp)+')'; c.lineWidth=1.2; c.stroke(); c.restore();
+  if (S.arcMode !== 'idle') {
+    for (var j=0;j<3;j++) {
+      c.save(); c.translate(cx,cy); c.rotate(S.arcAngle*2.5+j*Math.PI*2/3);
+      c.beginPath(); c.moveTo(0,-25); c.lineTo(5,4); c.lineTo(-5,4); c.closePath();
+      c.fillStyle='rgba('+col+','+(0.2*gp)+')'; c.fill();
+      c.strokeStyle='rgba('+col+','+(0.55*gp)+')'; c.lineWidth=0.8; c.stroke(); c.restore();
+    }
+  }
+  var cg = c.createRadialGradient(cx,cy,0,cx,cy,16);
+  cg.addColorStop(0,'rgba('+col+','+(0.8+0.2*gp)+')'); cg.addColorStop(0.5,'rgba(0,70,130,'+(0.4*gp)+')'); cg.addColorStop(1,'transparent');
+  c.fillStyle=cg; c.beginPath(); c.arc(cx,cy,16,0,Math.PI*2); c.fill();
+  c.beginPath(); c.arc(cx,cy,5,0,Math.PI*2); c.fillStyle='rgba('+col+',0.95)'; c.fill();
+  S.arcAngle += 0.011;
+  requestAnimationFrame(drawArc);
+}
+
+// ── ARC MINI ──
+function drawMini() {
+  var canvas = document.getElementById('arcMini'); if (!canvas) { requestAnimationFrame(drawMini); return; }
+  var c = canvas.getContext('2d'), cx = 22, cy = 22, t = Date.now()/1000, p = 0.5+0.5*Math.sin(t*2);
+  c.clearRect(0,0,44,44);
+  c.save(); c.translate(cx,cy); c.rotate(S.miniAngle); c.beginPath(); c.arc(0,0,17,0,Math.PI*2); c.setLineDash([5,4]); c.strokeStyle='rgba(0,212,255,'+(0.38+0.2*p)+')'; c.lineWidth=1.2; c.stroke(); c.restore();
+  c.save(); c.translate(cx,cy); c.rotate(-S.miniAngle*1.6); c.beginPath(); c.arc(0,0,12,0,Math.PI*2); c.setLineDash([3,6]); c.strokeStyle='rgba(0,212,255,0.22)'; c.lineWidth=1; c.stroke(); c.restore();
+  c.setLineDash([]);
+  for (var i=0;i<6;i++){var a=i*Math.PI/3+S.miniAngle*.5;c.beginPath();c.moveTo(cx+Math.cos(a)*14,cy+Math.sin(a)*14);c.lineTo(cx+Math.cos(a)*8,cy+Math.sin(a)*8);c.strokeStyle='rgba(0,212,255,'+(0.18+0.18*p)+')';c.lineWidth=1;c.stroke();}
+  c.beginPath(); c.arc(cx,cy,4,0,Math.PI*2); c.fillStyle='rgba(0,212,255,'+(0.6+0.3*p)+')'; c.fill();
+  S.miniAngle += 0.019;
+  requestAnimationFrame(drawMini);
+}
+
+// ── WAVEFORM ──
+var wvD = [];
+for (var wi=0;wi<44;wi++) wvD.push(0.15);
+function drawWave() {
+  var canvas = document.getElementById('wvC'); if (!canvas) { requestAnimationFrame(drawWave); return; }
+  var c = canvas.getContext('2d'), w = 200, h = 42;
+  c.clearRect(0,0,w,h);
+  var amp = S.isTalking?1:S.isListening?0.7:0.28;
+  wvD = wvD.map(function(v) { var tgt=(Math.random()*0.85+0.1)*amp; return v+(tgt-v)*0.14; });
+  var bw = w/wvD.length;
+  wvD.forEach(function(v,i) {
+    var bh=v*(h-6)+3, x=i*bw, y=(h-bh)/2, a=0.3+0.55*(i/wvD.length);
+    c.fillStyle = S.isTalking?'rgba(0,255,153,'+a+')':S.isListening?'rgba(255,100,100,'+a+')':'rgba(0,212,255,'+(a*0.75)+')';
+    c.fillRect(x+1, y, bw-2, bh);
+  });
+  requestAnimationFrame(drawWave);
+}
+</script>
+</body>
+</html>
