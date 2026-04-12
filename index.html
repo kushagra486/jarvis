@@ -198,8 +198,6 @@ body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(
       <option value="groq">GROQ — Free (console.groq.com)</option>
       <option value="openrouter">OPENROUTER — Free (openrouter.ai)</option>
     </select>
-    <label class="slabel">API KEY</label>
-    <input class="sinput" id="apiKey" type="password" placeholder="Paste your free API key here..." oninput="this.value=this.value.replace(/[^\x20-\x7E]/g,'').trim()">
     <label class="slabel">YOUR NAME (optional)</label>
     <input class="sinput" id="userName" type="text" placeholder="Tony" maxlength="20">
     <button class="sbtn" onclick="initJarvis()">◈ INITIALISE JARVIS SYSTEM</button>
@@ -383,17 +381,11 @@ var S = {
 
 // ── SETUP ──
 function initJarvis() {
-  var key = document.getElementById('apiKey').value.trim();
-  if (!key) { alert('Please enter an API key.'); return; }
-  // Strip all non-ASCII / non-printable characters from key (prevents header encoding errors)
-  var cleanKey = key.replace(/[^\x20-\x7E]/g, '').trim();
-  if (!cleanKey) { alert('API key contains invalid characters. Please copy it again directly from the website.'); return; }
-  S.apiKey = cleanKey;
   S.provider = document.getElementById('provSel').value;
   S.userName = document.getElementById('userName').value.trim() || 'Sir';
-  localStorage.setItem('j_key', cleanKey);
   localStorage.setItem('j_prov', S.provider);
   localStorage.setItem('j_name', S.userName);
+  localStorage.setItem('j_setup', '1');
   document.getElementById('setupModal').classList.add('hidden');
   document.getElementById('provDisp').textContent = S.provider.toUpperCase();
   runBoot();
@@ -401,20 +393,20 @@ function initJarvis() {
 
 function showSetup() {
   document.getElementById('setupModal').classList.remove('hidden');
+  document.getElementById('provSel').value = S.provider;
 }
 
 // On page load — check for saved key or show setup
 document.addEventListener('DOMContentLoaded', function() {
-  var k = localStorage.getItem('j_key');
+  var setup = localStorage.getItem('j_setup');
   var p = localStorage.getItem('j_prov') || 'groq';
   var n = localStorage.getItem('j_name') || 'Sir';
   S.projects = JSON.parse(localStorage.getItem('j_proj') || '[]');
   renderProj();
-  if (k) {
-    S.apiKey = k.replace(/[^\x20-\x7E]/g, '').trim(); S.provider = p; S.userName = n;
-    document.getElementById('apiKey').value = k;
+  if (setup) {
+    S.provider = p; S.userName = n;
     document.getElementById('provSel').value = p;
-    document.getElementById('userName').value = n;
+    if (document.getElementById('userName')) document.getElementById('userName').value = n;
     document.getElementById('setupModal').classList.add('hidden');
     document.getElementById('provDisp').textContent = p.toUpperCase();
     runBoot();
@@ -544,26 +536,23 @@ function addConvo(role, text, imgSrc) {
 
 // ── AI CALL ──
 async function callAI(messages, sysPrompt, imgB64) {
-  // All AI calls go through our secure Vercel serverless function
-  // The API key never touches the browser — it lives on the server
+  // Calls our secure Vercel serverless endpoint — API key never leaves the server
   var t0 = Date.now();
   var res = await fetch('/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      messages:     messages,
+      messages: messages,
       systemPrompt: sysPrompt,
-      imageBase64:  imgB64 || null,
-      provider:     S.provider
+      imageBase64: imgB64 || null,
+      provider: S.provider
     })
   });
-
   var data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Server error ' + res.status);
-
   var elapsed = (Date.now() - t0) / 1000;
-  var tokens  = (data.usage && data.usage.completion_tokens) ? data.usage.completion_tokens : 0;
-  var tps     = Math.round(tokens / elapsed);
+  var tokens = data.usage && data.usage.completion_tokens ? data.usage.completion_tokens : 0;
+  var tps = Math.round(tokens / elapsed);
   if (tps > 0) {
     document.getElementById('tpsV').textContent = tps + '/s';
     document.getElementById('tpsB').style.width = Math.min(tps / 300 * 100, 100) + '%';
@@ -883,149 +872,150 @@ document.addEventListener('DOMContentLoaded', function() {
   var micBtn = document.getElementById('micBtn');
   var vbar = document.getElementById('vbar');
   if (!micBtn) return;
-  // ── VOICE RECOGNITION — robust version ──
+  // Voice requires HTTPS — works on Vercel/Netlify, not on local file://
   var isHttps = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-  var micBtn = document.getElementById('micBtn');
-  var vbar  = document.getElementById('vbar');
-
   if (!isHttps) {
     micBtn.style.opacity = '0.5';
+    micBtn.title = 'Voice needs HTTPS — will work after deploying to Vercel/Netlify';
     micBtn.addEventListener('click', function() {
-      showToast('Voice needs HTTPS. Works automatically on Vercel.');
-      sysLog('Voice blocked: needs HTTPS', 'warn');
+      showToast('Voice requires HTTPS. Deploy to Vercel/Netlify for voice to work.');
+      addNotif('Voice: needs HTTPS — deploy to Vercel', 'warn');
+      sysLog('Voice blocked: file:// protocol', 'warn');
     });
-    sysLog('Voice disabled (needs HTTPS, works on Vercel)', 'warn');
-
-  } else if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
-    micBtn.style.opacity = '0.3';
-    micBtn.title = 'Use Chrome or Edge for voice input';
-    micBtn.addEventListener('click', function() {
-      showToast('Use Chrome or Edge for voice input');
-    });
-    sysLog('Voice: browser not supported', 'warn');
-
-  } else {
+    sysLog('Voice disabled — needs HTTPS (works on Vercel)', 'warn');
+  } else if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-    // Request mic permission upfront so browser doesn't block recognition
-    function requestMicPermission(callback) {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        callback(true); return;
-      }
-      navigator.mediaDevices.getUserMedia({ audio: true })
-        .then(function(stream) {
-          // Stop immediately — we just needed the permission grant
-          stream.getTracks().forEach(function(t) { t.stop(); });
-          callback(true);
-        })
-        .catch(function(err) {
-          var msg = err.name === 'NotAllowedError'
-            ? 'Microphone blocked — click the lock icon in your browser address bar and allow microphone'
-            : 'Microphone error: ' + err.message;
-          showToast(msg); sysLog(msg, 'err'); addNotif(msg, 'err');
-          callback(false);
-        });
-    }
-
-    // Create a fresh recognition instance every time (avoids Chrome state bugs)
-    function startRecognition() {
-      var rec = new SR();
-      rec.lang = 'en-US';
-      rec.continuous = false;
-      rec.interimResults = true;
-      rec.maxAlternatives = 1;
-
-      rec.onstart = function() {
-        S.isListening = true;
-        micBtn.classList.add('on');
-        vbar.classList.add('on');
-        setModeGrn('voice');
-        if (S.synth) S.synth.cancel();
-        document.getElementById('uInp').placeholder = 'Listening...';
-        sysLog('Voice recognition started', 'ok');
-      };
-
-      // Show interim (partial) results as user speaks
-      rec.onresult = function(e) {
-        var interim = '';
-        var final   = '';
-        for (var i = e.resultIndex; i < e.results.length; i++) {
-          if (e.results[i].isFinal) {
-            final += e.results[i][0].transcript;
-          } else {
-            interim += e.results[i][0].transcript;
-          }
-        }
-        if (interim) document.getElementById('uInp').value = interim;
-        if (final) {
-          document.getElementById('uInp').value = final;
-          micBtn.classList.remove('on');
-          vbar.classList.remove('on');
-          S.isListening = false;
-          document.getElementById('uInp').placeholder = 'Type, speak, or capture image...';
-          showToast('Heard: "' + final.substring(0, 40) + '"');
-          sysLog('Voice: ' + final.substring(0, 40), 'ok');
-          clearModes(); setModeAct('agent');
-          setTimeout(sendMsg, 300);
-        }
-      };
-
-      rec.onerror = function(e) {
-        micBtn.classList.remove('on');
-        vbar.classList.remove('on');
-        S.isListening = false;
-        document.getElementById('uInp').placeholder = 'Type, speak, or capture image...';
-        var msgs = {
-          'not-allowed'  : 'Microphone blocked — allow it in your browser settings (click the lock icon)',
-          'no-speech'    : 'No speech detected — try speaking closer to your mic',
-          'network'      : 'Network error during voice recognition',
-          'audio-capture': 'No microphone found — check your mic is connected',
-          'aborted'      : 'Voice input cancelled',
-          'service-not-allowed': 'Speech service not allowed — try refreshing the page'
-        };
-        var msg = msgs[e.error] || ('Voice error: ' + e.error);
-        showToast(msg); sysLog(msg, 'err');
-        if (e.error !== 'aborted' && e.error !== 'no-speech') addNotif(msg, 'err');
-      };
-
-      rec.onend = function() {
-        micBtn.classList.remove('on');
-        vbar.classList.remove('on');
-        S.isListening = false;
-        document.getElementById('uInp').placeholder = 'Type, speak, or capture image...';
-      };
-
-      try {
-        rec.start();
-        // Safety: auto-stop after 10 seconds to avoid hanging
-        setTimeout(function() { try { rec.stop(); } catch(e) {} }, 10000);
-      } catch(err) {
-        showToast('Could not start voice: ' + err.message);
-        sysLog('Voice start error: ' + err.message, 'err');
-        S.isListening = false;
-      }
-      return rec;
-    }
-
-    var activeRec = null;
-
+    var rec = new SR(); rec.lang = 'en-US'; rec.continuous = false; rec.interimResults = false;
+    rec.onstart = function() {
+      micBtn.classList.add('on'); if (vbar) vbar.classList.add('on');
+      S.isListening = true; setModeGrn('voice'); if (S.synth) S.synth.cancel();
+      sysLog('Voice recognition started', 'ok');
+    };
+    rec.onresult = function(e) {
+      var t = e.results[0][0].transcript;
+      document.getElementById('uInp').value = t;
+      micBtn.classList.remove('on'); if (vbar) vbar.classList.remove('on');
+      S.isListening = false;
+      showToast('Heard: "' + t.substring(0,35) + '"');
+      sysLog('Voice captured: ' + t.substring(0,30), 'ok');
+      clearModes(); setModeAct('agent');
+      setTimeout(sendMsg, 350);
+    };
+    rec.onerror = function(e) {
+      micBtn.classList.remove('on'); if (vbar) vbar.classList.remove('on'); S.isListening = false;
+      var msg = {
+        'not-allowed': 'Microphone blocked — allow mic in browser settings',
+        'no-speech': 'No speech detected — try again',
+        'network': 'Network error — check connection',
+        'audio-capture': 'No microphone found',
+        'aborted': 'Cancelled'
+      }[e.error] || ('Voice error: ' + e.error);
+      showToast(msg); sysLog(msg, 'err');
+      addNotif(msg, 'err');
+    };
+    rec.onend = function() {
+      micBtn.classList.remove('on'); if (vbar) vbar.classList.remove('on'); S.isListening = false;
+    };
     micBtn.addEventListener('click', function() {
-      if (S.isListening) {
-        // Stop current recognition
-        if (activeRec) { try { activeRec.stop(); } catch(e) {} }
-        S.isListening = false;
-        micBtn.classList.remove('on');
-        vbar.classList.remove('on');
-        return;
+      try { S.isListening ? rec.stop() : rec.start(); } catch(err) {
+        showToast('Voice error: ' + err.message); sysLog('Voice: ' + err.message, 'err');
       }
-      // Request mic permission then start
-      requestMicPermission(function(granted) {
-        if (granted) {
-          activeRec = startRecognition();
-        }
-      });
     });
-
-    sysLog('Voice recognition ready (Chrome/Edge)', 'ok');
+    sysLog('Voice recognition ready', 'ok');
+  } else {
+    micBtn.style.opacity = '0.3';
+    micBtn.title = 'Voice not supported in this browser — use Chrome or Edge';
+    micBtn.addEventListener('click', function() { showToast('Use Chrome or Edge for voice input'); });
+    sysLog('Voice: browser not supported (use Chrome)', 'warn');
   }
 });
+
+// ── CLOCK ──
+function startTick() {
+  function tick() {
+    var n = new Date();
+    var clk = document.getElementById('clk'); if (clk) clk.textContent = [n.getHours(),n.getMinutes(),n.getSeconds()].map(function(x){return String(x).padStart(2,'0');}).join(':');
+    var D = ['SUN','MON','TUE','WED','THU','FRI','SAT'], M = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    var cdt = document.getElementById('cdt'); if (cdt) cdt.textContent = D[n.getDay()] + ' ' + n.getDate() + ' ' + M[n.getMonth()];
+    var sess = document.getElementById('sessT'); if (sess) { var s = Math.floor((Date.now()-S.sessionStart)/1000); sess.textContent = String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
+    var tz = document.getElementById('tzDisp'); if (tz) { var off = -(n.getTimezoneOffset()/60); tz.textContent = 'UTC' + (off>=0?'+':'') + off; }
+    if (Math.random() < 0.07) { drift('nv','nb',60,85); drift('mv','mb2',48,72); drift('ntv','ntb',75,99); }
+  }
+  setInterval(tick, 1000); tick();
+}
+function drift(vi, bi, lo, hi) {
+  var v = Math.round(lo + Math.random()*(hi-lo));
+  var vel = document.getElementById(vi); if (vel) vel.textContent = v + '%';
+  var bel = document.getElementById(bi); if (bel) bel.style.width = v + '%';
+}
+
+// ── ARC REACTOR MAIN ──
+function drawArc() {
+  var canvas = document.getElementById('arcM'); if (!canvas) { requestAnimationFrame(drawArc); return; }
+  var c = canvas.getContext('2d'), cx = 88, cy = 88;
+  var t = Date.now() / 1000;
+  var gp = 0.5 + 0.5 * Math.sin(t * (S.arcMode==='speaking'?7:S.arcMode==='thinking'?4:1.5));
+  var col = S.arcMode==='thinking'?'255,160,0':S.arcMode==='alert'?'255,50,50':'0,212,255';
+  c.clearRect(0, 0, 176, 176);
+  var halo = c.createRadialGradient(cx,cy,50,cx,cy,88);
+  halo.addColorStop(0,'rgba('+col+','+(0.07*gp)+')'); halo.addColorStop(1,'transparent');
+  c.fillStyle = halo; c.beginPath(); c.arc(cx,cy,88,0,Math.PI*2); c.fill();
+  [[80,1.3,[7,5],0.45],[68,1.1,[5,10],-0.7],[56,0.9,[3,8],1.1],[43,0.7,[6,4],-0.35]].forEach(function(r) {
+    c.save(); c.translate(cx,cy); c.rotate(S.arcAngle*r[3]);
+    c.beginPath(); c.arc(0,0,r[0],0,Math.PI*2); c.setLineDash(r[2]);
+    c.strokeStyle='rgba('+col+','+(0.2+0.18*gp)+')'; c.lineWidth=r[1]; c.stroke(); c.restore();
+  });
+  c.setLineDash([]);
+  c.save(); c.translate(cx,cy); c.rotate(S.arcAngle*0.25);
+  c.beginPath(); for (var i=0;i<6;i++){var a=i*Math.PI/3;c.lineTo(Math.cos(a)*28,Math.sin(a)*28);} c.closePath();
+  c.strokeStyle='rgba('+col+','+(0.4+0.25*gp)+')'; c.lineWidth=1.2; c.stroke(); c.restore();
+  if (S.arcMode !== 'idle') {
+    for (var j=0;j<3;j++) {
+      c.save(); c.translate(cx,cy); c.rotate(S.arcAngle*2.5+j*Math.PI*2/3);
+      c.beginPath(); c.moveTo(0,-25); c.lineTo(5,4); c.lineTo(-5,4); c.closePath();
+      c.fillStyle='rgba('+col+','+(0.2*gp)+')'; c.fill();
+      c.strokeStyle='rgba('+col+','+(0.55*gp)+')'; c.lineWidth=0.8; c.stroke(); c.restore();
+    }
+  }
+  var cg = c.createRadialGradient(cx,cy,0,cx,cy,16);
+  cg.addColorStop(0,'rgba('+col+','+(0.8+0.2*gp)+')'); cg.addColorStop(0.5,'rgba(0,70,130,'+(0.4*gp)+')'); cg.addColorStop(1,'transparent');
+  c.fillStyle=cg; c.beginPath(); c.arc(cx,cy,16,0,Math.PI*2); c.fill();
+  c.beginPath(); c.arc(cx,cy,5,0,Math.PI*2); c.fillStyle='rgba('+col+',0.95)'; c.fill();
+  S.arcAngle += 0.011;
+  requestAnimationFrame(drawArc);
+}
+
+// ── ARC MINI ──
+function drawMini() {
+  var canvas = document.getElementById('arcMini'); if (!canvas) { requestAnimationFrame(drawMini); return; }
+  var c = canvas.getContext('2d'), cx = 22, cy = 22, t = Date.now()/1000, p = 0.5+0.5*Math.sin(t*2);
+  c.clearRect(0,0,44,44);
+  c.save(); c.translate(cx,cy); c.rotate(S.miniAngle); c.beginPath(); c.arc(0,0,17,0,Math.PI*2); c.setLineDash([5,4]); c.strokeStyle='rgba(0,212,255,'+(0.38+0.2*p)+')'; c.lineWidth=1.2; c.stroke(); c.restore();
+  c.save(); c.translate(cx,cy); c.rotate(-S.miniAngle*1.6); c.beginPath(); c.arc(0,0,12,0,Math.PI*2); c.setLineDash([3,6]); c.strokeStyle='rgba(0,212,255,0.22)'; c.lineWidth=1; c.stroke(); c.restore();
+  c.setLineDash([]);
+  for (var i=0;i<6;i++){var a=i*Math.PI/3+S.miniAngle*.5;c.beginPath();c.moveTo(cx+Math.cos(a)*14,cy+Math.sin(a)*14);c.lineTo(cx+Math.cos(a)*8,cy+Math.sin(a)*8);c.strokeStyle='rgba(0,212,255,'+(0.18+0.18*p)+')';c.lineWidth=1;c.stroke();}
+  c.beginPath(); c.arc(cx,cy,4,0,Math.PI*2); c.fillStyle='rgba(0,212,255,'+(0.6+0.3*p)+')'; c.fill();
+  S.miniAngle += 0.019;
+  requestAnimationFrame(drawMini);
+}
+
+// ── WAVEFORM ──
+var wvD = [];
+for (var wi=0;wi<44;wi++) wvD.push(0.15);
+function drawWave() {
+  var canvas = document.getElementById('wvC'); if (!canvas) { requestAnimationFrame(drawWave); return; }
+  var c = canvas.getContext('2d'), w = 200, h = 42;
+  c.clearRect(0,0,w,h);
+  var amp = S.isTalking?1:S.isListening?0.7:0.28;
+  wvD = wvD.map(function(v) { var tgt=(Math.random()*0.85+0.1)*amp; return v+(tgt-v)*0.14; });
+  var bw = w/wvD.length;
+  wvD.forEach(function(v,i) {
+    var bh=v*(h-6)+3, x=i*bw, y=(h-bh)/2, a=0.3+0.55*(i/wvD.length);
+    c.fillStyle = S.isTalking?'rgba(0,255,153,'+a+')':S.isListening?'rgba(255,100,100,'+a+')':'rgba(0,212,255,'+(a*0.75)+')';
+    c.fillRect(x+1, y, bw-2, bh);
+  });
+  requestAnimationFrame(drawWave);
+}
+</script>
+</body>
+</html>
