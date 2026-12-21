@@ -7,6 +7,8 @@
 //   OPENROUTER_API_KEY  = sk-or-v1-xxxxxxxxxx    (get free at openrouter.ai/keys)
 // Then: Deployments tab → Redeploy
 
+const { trackChat, reportError } = require('./_helm-report');
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -70,11 +72,16 @@ module.exports = async function handler(req, res) {
   }
 
   async function callModel(modelName) {
-    return fetch(endpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ model: modelName, messages: builtMessages, max_tokens: 800, temperature: 0.8 })
-    });
+    return trackChat(
+      isGroq ? 'groq' : 'openrouter',
+      modelName,
+      isGroq ? 'GROQ_API_KEY' : 'OPENROUTER_API_KEY',
+      () => fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ model: modelName, messages: builtMessages, max_tokens: 800, temperature: 0.8 })
+      })
+    );
   }
 
   try {
@@ -102,6 +109,7 @@ module.exports = async function handler(req, res) {
     });
 
   } catch (err) {
+    await reportError(err, { route: '/api/chat' });
     return res.status(500).json({ error: 'Server error: ' + err.message });
   }
 };
